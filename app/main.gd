@@ -3,7 +3,6 @@
 extends Node3D
 
 const GRID := Vector2i(48, 28)  # a finer grid makes the sushi snake feel more precise
-const TICK_SECONDS := 0.1
 const CAMERA_OFFSET := Vector3(0, 11, 7.5)  # above and behind the head
 const DIRECTIONS := {
 	"ui_up": Vector2i.UP,
@@ -22,6 +21,8 @@ var game_over_label := Label.new()
 var start_label := Label.new()
 var hud := CanvasLayer.new()
 var _clock := 0.0
+var powerup := MeshInstance3D.new()
+var powerup_label := Label.new()
 
 
 func _ready() -> void:
@@ -61,6 +62,18 @@ func _ready() -> void:
 	start_label.add_theme_constant_override("outline_size", 5)
 	hud.add_child(start_label)
 
+	# Wasabi HUD
+	powerup_label.position = Vector2(16, 48)
+	powerup_label.add_theme_font_size_override("font_size", 22)
+	powerup_label.add_theme_color_override("font_color", Color("b8ed76"))
+	powerup_label.add_theme_color_override("font_outline_color", Color("20382b"))
+	powerup_label.add_theme_constant_override("outline_size", 4)
+	powerup_label.visible = false
+
+	hud.add_child(powerup_label)
+
+	_draw_powerup()
+
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
@@ -72,6 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_label.visible = false
 			_draw_snake()
 			_draw_food()
+			_draw_powerup()
+			_update_powerup_hud()
 			score_label.text = "Score: 0"
 			start_label.visible = true
 		return
@@ -83,18 +98,46 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	_clock += delta
-	while _clock >= TICK_SECONDS:
-		_clock -= TICK_SECONDS
-		session.tick()
-		_draw_snake()
-		_draw_food()
+	if session.started and session.running:
+		# Update spawn timers and power-up duration
+		session.update_time(delta)
+
+		# Update movement clock
+		_clock += delta
+
+		while session.running:
+			var interval := session.get_tick_seconds()
+
+			if _clock < interval:
+				break
+
+			_clock -= interval
+
+			session.tick()
+
+			_draw_snake()
+			_draw_food()
+
 		score_label.text = "Score: %d" % session.score
-		if not session.running:
-			game_over_label.text = (
-				"Sushi Smashed!\nFinal score: %d\nPress Enter to play again" % session.score
-			)
-			game_over_label.visible = true
+
+	# Update collectible models and HUD
+	_draw_powerup()
+	_update_powerup_hud()
+
+	# Animate the power-up
+	if powerup.visible:
+		powerup.rotation.y += delta * 2.0
+
+		powerup.position.y = (0.12 + sin(Time.get_ticks_msec() * 0.004) * 0.06)
+
+	# Game over
+	if not session.running:
+		game_over_label.text = (
+			"Sushi Smashed!\nFinal score: %d\nPress Enter to play again" % session.score
+		)
+
+		game_over_label.visible = true
+
 	_follow(delta)
 
 
@@ -114,18 +157,39 @@ func _follow(delta: float) -> void:
 
 func _draw_snake() -> void:
 	var body := session.dragon.body
+	var types := session.dragon.segment_types
+
 	while segments.size() < body.size():
 		var segment := MeshInstance3D.new()
 		add_child(segment)
 		segments.append(segment)
+
 	var placed := Kit.layout(body)
+
 	for i in segments.size():
 		var segment := segments[i]
+
 		segment.visible = i < body.size()
+
 		if not segment.visible:
 			continue
+
 		var cell := body[i]
-		segment.mesh = meshes[Kit.Piece.keys()[placed[i][0]].to_lower()]
+
+		var piece: String = Kit.Piece.keys()[placed[i][0]].to_lower()
+
+		var ingredient: String = types[i]
+
+		var mesh_name := piece
+
+		# Keep the head as salmon.
+		# Other segments use their individual ingredient.
+		if i > 0 and ingredient != "salmon":
+			mesh_name = ingredient + "_" + piece
+
+		# Fall back to the original salmon mesh if needed.
+		segment.mesh = meshes.get(mesh_name, meshes.get(piece))
+
 		segment.position = _center(cell)
 		segment.rotation.y = placed[i][1] * PI / 2
 
@@ -137,7 +201,38 @@ func _center(cell: Vector2i) -> Vector3:
 func _draw_food() -> void:
 	if food.get_parent() == null:
 		add_child(food)
+
 	food.visible = session.board.tiles.has(session.food)
-	if food.visible:
-		food.mesh = meshes["food"]
-		food.position = _center(session.food)
+
+	if not food.visible:
+		return
+
+	var mesh_name := "food"
+
+	if session.food_type != "salmon":
+		mesh_name = session.food_type + "_food"
+
+	food.mesh = meshes.get(mesh_name, meshes.get("food"))
+	food.position = _center(session.food)
+
+
+func _draw_powerup() -> void:
+	if powerup.get_parent() == null:
+		add_child(powerup)
+
+	powerup.visible = (
+		session.board.tiles.has(session.powerup) and meshes.has(session.powerup_type)
+	)
+
+	if not powerup.visible:
+		return
+
+	powerup.mesh = meshes[session.powerup_type]
+	powerup.position = _center(session.powerup)
+
+
+func _update_powerup_hud() -> void:
+	powerup_label.visible = (session.running and session.is_wasabi_active())
+
+	if powerup_label.visible:
+		powerup_label.text = ("WASABI - Slow Motion: %.1fs" % session.wasabi_remaining)

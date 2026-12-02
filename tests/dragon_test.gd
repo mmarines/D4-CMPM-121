@@ -29,3 +29,40 @@ func test_does_not_wrap_at_the_edge() -> void:
 	for i in 5:
 		dragon.tick()
 	assert_eq(dragon.body[0], Vector2i(10, 5))
+
+
+func test_growing_adds_ingredient_type() -> void:
+	var dragon := Dragon.new(Vector2i(20, 20))
+
+	dragon.tick(true, "tuna")
+	dragon.tick(true, "ebi")
+	dragon.tick(true, "tamago")
+
+	assert_eq(
+		dragon.segment_types,
+		[
+			"salmon",
+			"salmon",
+			"salmon",
+			"salmon",
+			"tuna",
+			"ebi",
+			"tamago",
+		]
+	)
+
+	assert_eq(dragon.segment_types.size(), dragon.body.size())
+
+
+func test_movement_preserves_ingredient_types() -> void:
+	var dragon := Dragon.new(Vector2i(20, 20))
+
+	dragon.tick(true, "tuna")
+
+	var original_types := dragon.segment_types.duplicate()
+
+	dragon.turn(Vector2i.UP)
+	dragon.tick()
+	dragon.tick()
+
+	assert_eq(dragon.segment_types, original_types)
