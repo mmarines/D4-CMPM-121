@@ -105,6 +105,38 @@ def make_materials():
         "v": pbr_material("Wasabi", "#8ebf45", roughness=0.75),
         "V": pbr_material("Wasabi Highlight", "#b8dd76", roughness=0.65),
         "k": pbr_material("Wasabi Shadow", "#56832f", roughness=0.8),
+
+        # Masago power-up
+        "i": pbr_material(
+            "Masago", "#ff6a2a",
+            roughness=0.3,
+        ),
+        "I": pbr_material(
+            "Masago Highlight", "#ffb15a",
+            roughness=0.28,
+        ),
+        "j": pbr_material(
+            "Golden Powerup", "#ffd447",
+            roughness=0.3,
+            emission="#ffb52e",
+            strength=1.5,
+        ),
+
+        # Sticky rice power-up
+        "q": pbr_material(
+            "Sticky Rice", "#fff8e7",
+            roughness=0.65,
+        ),
+        "Q": pbr_material(
+            "Rice Shadow", "#d9cdb4",
+            roughness=0.8,
+        ),
+        "m": pbr_material(
+            "Sticky Rice Glow", "#9de8ff",
+            roughness=0.3,
+            emission="#9de8ff",
+            strength=1.5,
+        ),
     })
 
 
@@ -137,6 +169,23 @@ def box(bm, material, center, dimensions):
     transform = Matrix.Translation(center) @ Matrix.Diagonal((*dimensions, 1.0))
     cube = bmesh.ops.create_cube(bm, size=1.0, matrix=transform)
     for face in {f for v in cube["verts"] for f in v.link_faces}:
+        face.material_index = PALETTE[material]
+
+def ellipsoid(bm, material, center, dimensions, subdivisions=2):
+    """Create a low-poly rounded shape with custom dimensions."""
+    transform = (
+        Matrix.Translation(center)
+        @ Matrix.Diagonal((*dimensions, 1.0))
+    )
+
+    sphere = bmesh.ops.create_icosphere(
+        bm,
+        subdivisions=subdivisions,
+        radius=0.5,
+        matrix=transform,
+    )
+
+    for face in {f for v in sphere["verts"] for f in v.link_faces}:
         face.material_index = PALETTE[material]
 
 def sushi_topping(bm, ingredient):
@@ -405,6 +454,133 @@ def build_wasabi(bm):
     ):
         box(bm, "V", (x, y, 0.15), (0.09, 0.09, 0.08))
 
+def build_masago(bm):
+    """Masago gunkan sushi: double score and double growth power-up."""
+
+    import math
+
+    # Rice base
+    box(bm, "r", (0, 0, 0.11), (0.54, 0.54, 0.22))
+
+    # Nori wrap around the outside
+    for x in (-0.29, 0.29):
+        box(bm, "n", (x, 0, 0.21), (0.04, 0.62, 0.42))
+    for y in (-0.29, 0.29):
+        box(bm, "n", (0, y, 0.21), (0.54, 0.04, 0.42))
+
+    # Slight rice top inside the wrap
+    box(bm, "r", (0, 0, 0.27), (0.50, 0.50, 0.08))
+
+    # Masago eggs: lots of smaller eggs than ikura
+    rings = [
+        (0.00, 1, 0.00),
+        (0.10, 6, 0.34),
+        (0.18, 10, 0.39),
+        (0.25, 14, 0.43),
+    ]
+
+    for radius, count, z in rings:
+        if count == 1:
+            ellipsoid(bm, "I", (0, 0, z), (0.08, 0.08, 0.08), subdivisions=1)
+            continue
+
+        for index in range(count):
+            angle = 2 * math.pi * index / count
+            material = "I" if index % 4 == 0 else "i"
+            ellipsoid(
+                bm,
+                material,
+                (radius * math.cos(angle), radius * math.sin(angle), z),
+                (0.075, 0.075, 0.075),
+                subdivisions=1,
+            )
+
+    # A few eggs on top for a piled-up look
+    for x, y, z, mat in (
+        (-0.06, -0.04, 0.50, "I"),
+        (0.06, -0.03, 0.51, "i"),
+        (-0.02, 0.07, 0.52, "I"),
+        (0.07, 0.05, 0.49, "i"),
+    ):
+        ellipsoid(bm, mat, (x, y, z), (0.075, 0.075, 0.075), subdivisions=1)
+
+    # Glowing gold power-up ring near the base
+    for x in (-0.315, 0.315):
+        box(bm, "j", (x, 0, 0.12), (0.012, 0.63, 0.05))
+    for y in (-0.315, 0.315):
+        box(bm, "j", (0, y, 0.12), (0.63, 0.012, 0.05))
+
+def build_sticky_rice(bm):
+    """Sticky rice mound: magnet power-up for adjacent food pickup."""
+
+    import math
+    import random
+
+    rng = random.Random(121)
+
+    # Main mound
+    ellipsoid(
+        bm, "q",
+        (0, 0, 0.23),
+        (0.64, 0.64, 0.46),
+    )
+
+    # Upper mound
+    ellipsoid(
+        bm, "q",
+        (0, 0, 0.37),
+        (0.44, 0.44, 0.34),
+    )
+
+    # Individual rice grains around the mound
+    layers = [
+        (0.25, 0.15, 12),
+        (0.25, 0.27, 12),
+        (0.19, 0.39, 10),
+        (0.10, 0.49, 6),
+    ]
+
+    for radius, z, count in layers:
+        for index in range(count):
+            angle = 2 * math.pi * index / count + rng.uniform(-0.12, 0.12)
+            x = radius * math.cos(angle)
+            y = radius * math.sin(angle)
+            material = "Q" if rng.random() < 0.2 else "q"
+
+            ellipsoid(
+                bm,
+                material,
+                (x, y, z),
+                (0.14, 0.085, 0.075),
+                subdivisions=1,
+            )
+
+    # Top grains
+    for x, y in (
+        (-0.05, 0),
+        (0.05, 0),
+        (0, 0.06),
+    ):
+        ellipsoid(
+            bm, "q",
+            (x, y, 0.535),
+            (0.13, 0.08, 0.065),
+            subdivisions=1,
+        )
+
+    # Cyan glowing ring to signal “magnet”
+    for index in range(16):
+        angle = 2 * math.pi * index / 16
+        ellipsoid(
+            bm, "m",
+            (
+                0.36 * math.cos(angle),
+                0.36 * math.sin(angle),
+                0.035,
+            ),
+            (0.13, 0.13, 0.07),
+            subdivisions=1,
+        )
 
 def build_floor(bm):
     voxels(bm, ["""
@@ -462,9 +638,12 @@ COLLECTIBLES = {
     "tuna_food": build_tuna_food,
     "tamago_food": build_tamago_food,
     "ebi_food": build_ebi_food,
-    "wasabi": build_wasabi,
-}
 
+    # Power-ups
+    "wasabi": build_wasabi,
+    "masago": build_masago,
+    "sticky_rice": build_sticky_rice,
+}
 
 
 # --- Objects and layout ---------------------------------------------------------
