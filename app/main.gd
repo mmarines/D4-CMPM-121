@@ -21,7 +21,8 @@ var game_over_label := Label.new()
 var start_label := Label.new()
 var hud := CanvasLayer.new()
 var powerup := MeshInstance3D.new()
-var powerup_label := Label.new()
+var wasabi_label := Label.new()
+var masago_label := Label.new()
 var _clock := 0.0
 
 
@@ -63,14 +64,24 @@ func _ready() -> void:
 	hud.add_child(start_label)
 
 	# Wasabi HUD
-	powerup_label.position = Vector2(16, 48)
-	powerup_label.add_theme_font_size_override("font_size", 22)
-	powerup_label.add_theme_color_override("font_color", Color("b8ed76"))
-	powerup_label.add_theme_color_override("font_outline_color", Color("20382b"))
-	powerup_label.add_theme_constant_override("outline_size", 4)
-	powerup_label.visible = false
+	wasabi_label.position = Vector2(16, 48)
+	wasabi_label.add_theme_font_size_override("font_size", 22)
+	wasabi_label.add_theme_color_override("font_color", Color("b8ed76"))
+	wasabi_label.add_theme_color_override("font_outline_color", Color("20382b"))
+	wasabi_label.add_theme_constant_override("outline_size", 4)
+	wasabi_label.visible = false
 
-	hud.add_child(powerup_label)
+	hud.add_child(wasabi_label)
+
+	# Masago HUD
+	masago_label.position = Vector2(16, 80)
+	masago_label.add_theme_font_size_override("font_size", 22)
+	masago_label.add_theme_color_override("font_color", Color("f9d76e"))
+	masago_label.add_theme_color_override("font_outline_color", Color("4a3e22"))
+	masago_label.add_theme_constant_override("outline_size", 4)
+	masago_label.visible = false
+
+	hud.add_child(masago_label)
 
 	_draw_powerup()
 
@@ -232,7 +243,12 @@ func _draw_powerup() -> void:
 
 
 func _update_powerup_hud() -> void:
-	powerup_label.visible = (session.running and session.is_wasabi_active())
+	wasabi_label.visible = (session.running and session.is_wasabi_active())
 
-	if powerup_label.visible:
-		powerup_label.text = ("WASABI - Slow Motion: %.1fs" % session.wasabi_remaining)
+	if wasabi_label.visible:
+		wasabi_label.text = ("WASABI - Slow Motion: %.1fs" % session.wasabi_remaining)
+
+	masago_label.visible = (session.running and session.is_masago_active())
+
+	if masago_label.visible:
+		masago_label.text = ("MASAGO - Double Growth: %.1fs" % session.masago_remaining)

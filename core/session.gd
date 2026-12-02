@@ -10,34 +10,30 @@ const INGREDIENTS: Array[String] = [
 
 const EMPTY_CELL := Vector2i(-1, -1)
 
-const NORMAL_TICK_SECONDS := 0.1
-const WASABI_TICK_SECONDS := 0.2
-
-const POWERUP_SPAWN_INTERVAL := 30.0
-const WASABI_DURATION := 5.0
-
 var board: Board
 var dragon: Dragon
+var powerups
 
 var food := EMPTY_CELL
 var food_type := "salmon"
-
-var powerup := EMPTY_CELL
-var powerup_type := ""
-
-var powerup_spawn_timer := 0.0
-var wasabi_remaining := 0.0
 
 var score := 0
 var rng := RandomNumberGenerator.new()
 var started := false
 var running := true
 
+var powerup := EMPTY_CELL
+var powerup_type := ""
+var powerup_spawn_timer := 0.0
+var wasabi_remaining := 0.0
+var masago_remaining := 0.0
+
 
 func _init(grid_size: Vector2i) -> void:
 	board = Board.bordered(grid_size)
 	dragon = Dragon.new(grid_size)
 	rng.seed = 12345
+	powerups = load("res://core/powerups.gd").new(rng)
 
 	spawn_food()
 
@@ -45,6 +41,8 @@ func _init(grid_size: Vector2i) -> void:
 func tick() -> void:
 	if not started or not running:
 		return
+
+	sync_powerups_from_session()
 
 	var candidate := dragon.next_head()
 	var eating := candidate == food
@@ -66,11 +64,17 @@ func tick() -> void:
 
 	# Regular sushi collection
 	if eating:
-		score += 1
+		if powerups.is_masago_active():
+			score += 2
+		else:
+			score += 1
+		if powerups.is_masago_active():
+			dragon.body.append(dragon.body.back())
+			dragon.segment_types.append(food_type)
 		spawn_food()
 
 	# Power-up collection
-	if candidate == powerup:
+	if candidate == powerups.position:
 		collect_powerup()
 
 
@@ -84,7 +88,7 @@ func get_free_cells() -> Array[Vector2i]:
 		if cell in dragon.body:
 			continue
 
-		if cell == food or cell == powerup:
+		if cell == food or cell == powerups.position:
 			continue
 
 		free_cells.append(cell)
@@ -106,53 +110,50 @@ func spawn_food() -> void:
 
 
 func spawn_powerup() -> void:
-	# Only one power-up can exist on the board at a time.
-	if powerup != EMPTY_CELL:
-		return
-
-	var free_cells := get_free_cells()
-
-	if free_cells.is_empty():
-		return
-
-	powerup = free_cells[rng.randi_range(0, free_cells.size() - 1)]
-
-	powerup_type = "wasabi"
+	powerups.spawn("wasabi", board, dragon, food)
+	sync_powerup_fields()
 
 
 func collect_powerup() -> void:
-	match powerup_type:
-		"wasabi":
-			wasabi_remaining = WASABI_DURATION
-
-	powerup = EMPTY_CELL
-	powerup_type = ""
+	sync_powerups_from_session()
+	powerups.collect()
+	sync_powerup_fields()
 
 
 func update_time(delta: float) -> void:
 	if not started or not running:
 		return
 
-	# Countdown for active Wasabi effect
-	wasabi_remaining = maxf(0.0, wasabi_remaining - delta)
+	sync_powerups_from_session()
+	powerups.update_time(delta, board, dragon, food)
+	sync_powerup_fields()
 
-	# Spawn a power-up every 30 seconds
-	powerup_spawn_timer += delta
 
-	if powerup_spawn_timer >= POWERUP_SPAWN_INTERVAL:
-		powerup_spawn_timer = fmod(powerup_spawn_timer, POWERUP_SPAWN_INTERVAL)
-		spawn_powerup()
+func sync_powerup_fields() -> void:
+	powerup = powerups.position
+	powerup_type = powerups.type
+	wasabi_remaining = powerups.wasabi_remaining
+	masago_remaining = powerups.masago_remaining
+	powerup_spawn_timer = powerups.elapsed
+
+
+func sync_powerups_from_session() -> void:
+	powerups.position = powerup
+	powerups.type = powerup_type
+	powerups.wasabi_remaining = wasabi_remaining
+	powerups.masago_remaining = masago_remaining
 
 
 func is_wasabi_active() -> bool:
-	return wasabi_remaining > 0.0
+	return powerups.is_wasabi_active()
+
+
+func is_masago_active() -> bool:
+	return powerups.is_masago_active()
 
 
 func get_tick_seconds() -> float:
-	if is_wasabi_active():
-		return WASABI_TICK_SECONDS
-
-	return NORMAL_TICK_SECONDS
+	return powerups.get_tick_seconds()
 
 
 func start(direction: Vector2i) -> void:
@@ -170,11 +171,8 @@ func restart() -> void:
 	food = EMPTY_CELL
 	food_type = "salmon"
 
-	powerup = EMPTY_CELL
-	powerup_type = ""
-
-	wasabi_remaining = 0.0
-	powerup_spawn_timer = 0.0
+	powerups.reset()
+	sync_powerup_fields()
 
 	score = 0
 	started = false
@@ -183,3 +181,7 @@ func restart() -> void:
 	rng.seed = 12345
 
 	spawn_food()
+
+
+func clear_powerups_schedule() -> void:
+	powerups.clear_schedule()
