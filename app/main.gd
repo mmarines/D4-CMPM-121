@@ -20,9 +20,10 @@ var score_label := Label.new()
 var game_over_label := Label.new()
 var start_label := Label.new()
 var hud := CanvasLayer.new()
-var _clock := 0.0
 var powerup := MeshInstance3D.new()
 var powerup_label := Label.new()
+var _clock := 0.0
+
 
 
 func _ready() -> void:
