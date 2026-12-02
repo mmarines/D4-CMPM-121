@@ -77,8 +77,8 @@ def srgb(hex_code):
 
 
 def make_materials():
-    """One material per voxel character. Runs after reset_scene(), which would erase them."""
     PALETTE.update({
+        # Existing materials
         "r": pbr_material("Rice", "#f5f0e1", roughness=0.85),
         "n": pbr_material("Nori", "#20382b", roughness=0.7),
         "s": pbr_material("Salmon", "#fa8067", roughness=0.35),
@@ -88,6 +88,23 @@ def make_materials():
         "g": pbr_material("Wood Grain", "#b88755", roughness=0.85),
         "b": pbr_material("Board Rim", "#795333", roughness=0.65),
         "o": pbr_material("Ingredient", "#ff6949", roughness=0.35),
+
+        # Tuna
+        "t": pbr_material("Tuna", "#b52e45", roughness=0.35),
+        "T": pbr_material("Tuna Stripe", "#df6274", roughness=0.4),
+
+        # Tamago
+        "a": pbr_material("Tamago", "#f2c94c", roughness=0.55),
+        "A": pbr_material("Tamago Layer", "#d9a62e", roughness=0.6),
+
+        # Ebi
+        "p": pbr_material("Shrimp", "#ffe1cf", roughness=0.4),
+        "P": pbr_material("Shrimp Stripe", "#ed846e", roughness=0.4),
+
+        # Wasabi
+        "v": pbr_material("Wasabi", "#8ebf45", roughness=0.75),
+        "V": pbr_material("Wasabi Highlight", "#b8dd76", roughness=0.65),
+        "k": pbr_material("Wasabi Shadow", "#56832f", roughness=0.8),
     })
 
 
@@ -122,38 +139,105 @@ def box(bm, material, center, dimensions):
     for face in {f for v in cube["verts"] for f in v.link_faces}:
         face.material_index = PALETTE[material]
 
+def sushi_topping(bm, ingredient):
+    """Build a topping while preserving the standard segment dimensions."""
 
-def sushi_segment(bm, openings, head=False, tail=False):
-    """One nigiri per cell, with narrow nori links reaching the cell edges."""
-    # The central block ends at +/- 0.36; connectors meet it exactly.
+    if ingredient == "salmon":
+        box(bm, "s", (0, 0, 0.36), (0.72, 0.72, 0.16))
+
+        for y in (-0.26, 0.26):
+            box(bm, "f", (0, y, 0.446), (0.64, 0.045, 0.012))
+
+    elif ingredient == "tuna":
+        box(bm, "t", (0, 0, 0.36), (0.72, 0.72, 0.16))
+
+        for y in (-0.27, 0.27):
+            box(bm, "T", (0, y, 0.446), (0.58, 0.025, 0.012))
+
+    elif ingredient == "tamago":
+        box(bm, "a", (0, 0, 0.36), (0.72, 0.72, 0.16))
+
+        # Layered egg texture on the sides
+        for x in (-0.361, 0.361):
+            for z in (0.32, 0.38):
+                box(bm, "A", (x, 0, z), (0.006, 0.72, 0.012))
+
+        for y in (-0.26, 0.26):
+            box(bm, "A", (0, y, 0.446), (0.60, 0.035, 0.012))
+
+    elif ingredient == "ebi":
+        box(bm, "p", (0, 0, 0.36), (0.72, 0.72, 0.16))
+
+        # Pink stripes across the shrimp
+        for y in (-0.29, -0.17, 0.17, 0.29):
+            box(bm, "P", (0, y, 0.446), (0.66, 0.065, 0.012))
+
+    else:
+        raise ValueError(f"Unknown sushi ingredient: {ingredient}")
+
+
+def sushi_segment(
+    bm,
+    openings,
+    head=False,
+    tail=False,
+    ingredient="salmon",
+):
+    """Build one sushi segment with a selectable ingredient."""
+
+    # Rice base
     box(bm, "r", (0, 0, 0.14), (0.72, 0.72, 0.28))
-    box(bm, "s", (0, 0, 0.36), (0.72, 0.72, 0.16))
-    # Salmon marbling, leaving the center clear for the nori belt.
-    for y in (-0.26, 0.26):
-        box(bm, "f", (0, y, 0.446), (0.64, 0.045, 0.012))
-    # A continuous nori belt across the top and down both sides of the nigiri.
-    # The three panels meet at their edges, with no buried overlapping volume.
+
+    # Ingredient-specific topping
+    sushi_topping(bm, ingredient)
+
+    # Nori belt
     box(bm, "n", (0, 0, 0.452), (0.76, 0.19, 0.024))
+
     for x in (-0.37, 0.37):
         box(bm, "n", (x, 0, 0.22), (0.02, 0.19, 0.44))
-    # A narrow seaweed link spans the gap between neighboring sushi blocks.
-    # Each half-link stops at the cell edge; adjacent links touch, not overlap.
+
+    # Connections between neighboring segments
     for dx, dy in openings:
         if dx:
-            # Split the link around the side belt so the central section meets it.
-            box(bm, "n", (dx * 0.44, 0, 0.11), (0.12, 0.19, 0.22))
-            for y in (-0.1225, 0.1225):
-                box(bm, "n", (dx * 0.43, y, 0.11), (0.14, 0.055, 0.22))
-        else:
-            box(bm, "n", (0, dy * 0.43, 0.11), (0.30, 0.14, 0.22))
-    if head:
-        # Eyes are placed on the front half of the topping for top-down visibility.
-        for x in (-0.23, 0.23):
-            box(bm, "e", (x, 0.25, 0.475), (0.13, 0.13, 0.07))
-    if tail:
-        # A small nori cap marks the trailing end without extending beyond the cell.
-        box(bm, "n", (0, -0.40, 0.11), (0.28, 0.08, 0.22))
+            box(
+                bm, "n",
+                (dx * 0.44, 0, 0.11),
+                (0.12, 0.19, 0.22),
+            )
 
+            for y in (-0.1225, 0.1225):
+                box(
+                    bm, "n",
+                    (dx * 0.43, y, 0.11),
+                    (0.14, 0.055, 0.22),
+                )
+
+        else:
+            box(
+                bm, "n",
+                (0, dy * 0.43, 0.11),
+                (0.30, 0.14, 0.22),
+            )
+
+    # Head eyes
+    if head:
+        for x in (-0.23, 0.23):
+            box(
+                bm, "e",
+                (x, 0.25, 0.475),
+                (0.13, 0.13, 0.07),
+            )
+
+    # Tail cap
+    if tail:
+        box(
+            bm, "n",
+            (0, -0.40, 0.11),
+            (0.28, 0.08, 0.22),
+        )
+
+# Salmon
 
 def build_head(bm):
     sushi_segment(bm, [(0, -1)], head=True)
@@ -171,18 +255,155 @@ def build_tail(bm):
     sushi_segment(bm, [(0, 1)], tail=True)
 
 
+# Tuna
+
+def build_tuna_straight(bm):
+    sushi_segment(
+        bm, [(0, -1), (0, 1)],
+        ingredient="tuna",
+    )
+
+
+def build_tuna_turn(bm):
+    sushi_segment(
+        bm, [(0, -1), (1, 0)],
+        ingredient="tuna",
+    )
+
+
+def build_tuna_tail(bm):
+    sushi_segment(
+        bm, [(0, 1)],
+        tail=True,
+        ingredient="tuna",
+    )
+
+
+# Tamago
+
+def build_tamago_straight(bm):
+    sushi_segment(
+        bm, [(0, -1), (0, 1)],
+        ingredient="tamago",
+    )
+
+
+def build_tamago_turn(bm):
+    sushi_segment(
+        bm, [(0, -1), (1, 0)],
+        ingredient="tamago",
+    )
+
+
+def build_tamago_tail(bm):
+    sushi_segment(
+        bm, [(0, 1)],
+        tail=True,
+        ingredient="tamago",
+    )
+
+
+# Ebi
+
+def build_ebi_straight(bm):
+    sushi_segment(
+        bm, [(0, -1), (0, 1)],
+        ingredient="ebi",
+    )
+
+
+def build_ebi_turn(bm):
+    sushi_segment(
+        bm, [(0, -1), (1, 0)],
+        ingredient="ebi",
+    )
+
+
+def build_ebi_tail(bm):
+    sushi_segment(
+        bm, [(0, 1)],
+        tail=True,
+        ingredient="ebi",
+    )
+
+
+def sushi_food(bm, ingredient):
+    """A small standalone nigiri collectible."""
+
+    toppings = {
+        "salmon": ("s", "f"),
+        "tuna": ("t", "T"),
+        "tamago": ("a", "A"),
+        "ebi": ("p", "P"),
+    }
+
+    topping, stripe = toppings[ingredient]
+
+    # Small rice base
+    box(bm, "r", (0, 0, 0.10), (0.46, 0.46, 0.20))
+
+    # Sushi topping
+    box(bm, topping, (0, 0, 0.27), (0.50, 0.50, 0.14))
+
+    # Ingredient details
+    stripe_positions = (
+        (-0.18, -0.08, 0.08, 0.18)
+        if ingredient == "ebi"
+        else (-0.16, 0.16)
+    )
+
+    for y in stripe_positions:
+        box(bm, stripe, (0, y, 0.346), (0.44, 0.035, 0.012))
+
+    # Small nori belt
+    box(bm, "n", (0, 0, 0.353), (0.52, 0.10, 0.02))
+
+    for x in (-0.26, 0.26):
+        box(bm, "n", (x, 0, 0.17), (0.02, 0.10, 0.34))
+
+
 def build_food(bm):
-    voxels(bm, ["""
-        ....
-        .oo.
-        .oo.
-        ....
-        """, """
-        ....
-        .of.
-        .fo.
-        ....
-        """])
+    sushi_food(bm, "salmon")
+
+
+def build_tuna_food(bm):
+    sushi_food(bm, "tuna")
+
+
+def build_tamago_food(bm):
+    sushi_food(bm, "tamago")
+
+
+def build_ebi_food(bm):
+    sushi_food(bm, "ebi")
+
+
+def build_wasabi(bm):
+    """A stylized layered mound of green wasabi."""
+
+    # Dark green base
+    box(bm, "k", (0, 0, 0.055), (0.58, 0.58, 0.11))
+
+    # Lower mound
+    box(bm, "v", (0, 0, 0.17), (0.48, 0.48, 0.12))
+
+    # Middle mound
+    box(bm, "v", (0.02, -0.02, 0.28), (0.36, 0.36, 0.10))
+
+    # Upper mound
+    box(bm, "V", (-0.02, 0.02, 0.375), (0.25, 0.25, 0.09))
+
+    # Tip
+    box(bm, "V", (0.025, 0.025, 0.46), (0.13, 0.13, 0.08))
+
+    # Small textured pieces around the mound
+    for x, y in (
+        (-0.20, -0.16),
+        (0.20, 0.13),
+        (-0.13, 0.20),
+        (0.14, -0.20),
+    ):
+        box(bm, "V", (x, y, 0.15), (0.09, 0.09, 0.08))
 
 
 def build_floor(bm):
@@ -208,16 +429,42 @@ def build_wall(bm):
         """])
 
 
-PIECES = {  # the dragon kit; the game finds each mesh by these names
+PIECES = {
+    # Salmon
     "head": build_head,
     "straight": build_straight,
     "turn": build_turn,
     "tail": build_tail,
+
+    # Tuna
+    "tuna_straight": build_tuna_straight,
+    "tuna_turn": build_tuna_turn,
+    "tuna_tail": build_tuna_tail,
+
+    # Tamago
+    "tamago_straight": build_tamago_straight,
+    "tamago_turn": build_tamago_turn,
+    "tamago_tail": build_tamago_tail,
+
+    # Ebi
+    "ebi_straight": build_ebi_straight,
+    "ebi_turn": build_ebi_turn,
+    "ebi_tail": build_ebi_tail,
 }
-TILES = {  # one entry per kind in core/board.gd's TILES; a new kind is one builder and one line
+
+TILES = {
     "floor": build_floor,
     "wall": build_wall,
 }
+
+COLLECTIBLES = {
+    "food": build_food,
+    "tuna_food": build_tuna_food,
+    "tamago_food": build_tamago_food,
+    "ebi_food": build_ebi_food,
+    "wasabi": build_wasabi,
+}
+
 
 
 # --- Objects and layout ---------------------------------------------------------
@@ -250,13 +497,48 @@ def make_object(scene, name, build, location=(0, 0, 0)):
 
 
 def lay_out_kit(scene):
-    """One row per registry, so a GLB viewer shows a tidy catalog instead of every piece
-    stacked on the origin. Each mesh is still modeled around its own cell's center."""
+    """Arrange all models into a compact asset catalog."""
+
     spacing = 1.5
-    for row, registry in enumerate([PIECES, TILES]):
-        for column, (name, build) in enumerate(registry.items()):
-            make_object(scene, name, build, location=(column * spacing, -row * spacing, 0))
-    make_object(scene, "food", build_food, location=(2 * spacing, -spacing, 0))
+
+    # Salmon, tuna, tamago, and ebi body pieces
+    rows = [
+        ["head", "straight", "turn", "tail"],
+        ["tuna_straight", "tuna_turn", "tuna_tail"],
+        ["tamago_straight", "tamago_turn", "tamago_tail"],
+        ["ebi_straight", "ebi_turn", "ebi_tail"],
+    ]
+
+    for row, names in enumerate(rows):
+        for column, name in enumerate(names):
+            make_object(
+                scene,
+                name,
+                PIECES[name],
+                location=(
+                    column * spacing,
+                    -row * spacing,
+                    0,
+                ),
+            )
+
+    # Collectibles
+    for column, (name, build) in enumerate(COLLECTIBLES.items()):
+        make_object(
+            scene,
+            name,
+            build,
+            location=(column * spacing, -4 * spacing, 0),
+        )
+
+    # Board tiles
+    for column, (name, build) in enumerate(TILES.items()):
+        make_object(
+            scene,
+            name,
+            build,
+            location=(column * spacing, -5 * spacing, 0),
+        )
 
 
 # --- Export ---------------------------------------------------------------------
