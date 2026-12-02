@@ -25,7 +25,6 @@ var powerup_label := Label.new()
 var _clock := 0.0
 
 
-
 func _ready() -> void:
 	meshes = Stage.load_kit()
 	_build_stage()
