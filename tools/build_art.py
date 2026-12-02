@@ -80,6 +80,8 @@ def make_materials():
     PALETTE.update({
         # Existing materials
         "r": pbr_material("Rice", "#f5f0e1", roughness=0.85),
+        "x": pbr_material("Rice Grain Gray", "#c5beb2", roughness=0.9),
+        "X": pbr_material("Rice Grain Light Gray", "#ded8cd", roughness=0.9),
         "n": pbr_material("Nori", "#20382b", roughness=0.7),
         "s": pbr_material("Salmon", "#fa8067", roughness=0.35),
         "f": pbr_material("Salmon Stripe", "#ffd2b8", roughness=0.4),
@@ -171,6 +173,109 @@ def box(bm, material, center, dimensions):
     for face in {f for v in cube["verts"] for f in v.link_faces}:
         face.material_index = PALETTE[material]
 
+def rotated_box(bm, material, center, dimensions, angle, axis):
+    """Create a rectangular detail with a custom rotation."""
+
+    transform = (
+        Matrix.Translation(center)
+        @ Matrix.Rotation(angle, 4, axis)
+        @ Matrix.Diagonal((*dimensions, 1.0))
+    )
+
+    cube = bmesh.ops.create_cube(
+        bm,
+        size=1.0,
+        matrix=transform,
+    )
+
+    for face in {f for v in cube["verts"] for f in v.link_faces}:
+        face.material_index = PALETTE[material]
+
+def rice_grain_details(bm):
+    """Generate randomly angled rice grains on all four sides."""
+
+    import random
+    import math
+
+    rng = random.Random(121)
+
+    for side in range(4):
+        for row in range(4):
+            for column in range(5):
+
+                horizontal = (
+                    -0.28
+                    + column * 0.14
+                    + rng.uniform(-0.025, 0.025)
+                )
+
+                z = (
+                    0.04
+                    + row * 0.065
+                    + rng.uniform(-0.012, 0.012)
+                )
+
+                width = rng.uniform(0.055, 0.095)
+                height = rng.uniform(0.025, 0.045)
+                depth = 0.018
+
+                material = rng.choice(["x", "X", "X"])
+
+                # Random grain rotation
+                angle = math.radians(rng.uniform(-15, 15))
+
+                if side == 0:
+                    # Left
+                    center = (-0.364, horizontal, z)
+                    dimensions = (depth, width, height)
+                    axis = "X"
+
+                elif side == 1:
+                    # Right
+                    center = (0.364, horizontal, z)
+                    dimensions = (depth, width, height)
+                    axis = "X"
+
+                elif side == 2:
+                    # Front
+                    center = (horizontal, 0.364, z)
+                    dimensions = (width, depth, height)
+                    axis = "Y"
+
+                else:
+                    # Back
+                    center = (horizontal, -0.364, z)
+                    dimensions = (width, depth, height)
+                    axis = "Y"
+
+                rotated_box(
+                    bm,
+                    material,
+                    center,
+                    dimensions,
+                    angle,
+                    axis,
+                )
+
+def mini_rice_grain_details(bm):
+    """Smaller rice details for collectible sushi."""
+    grains = [
+        (-0.14, -0.10, 0.192, 0.05, 0.025, 0.01),
+        (0.00, -0.12, 0.192, 0.055, 0.025, 0.01),
+        (0.12, -0.04, 0.192, 0.045, 0.025, 0.01),
+        (-0.10, 0.03, 0.192, 0.05, 0.025, 0.01),
+        (0.02, 0.04, 0.192, 0.055, 0.025, 0.01),
+        (0.12, 0.12, 0.192, 0.045, 0.025, 0.01),
+
+        (-0.225, -0.06, 0.10, 0.01, 0.045, 0.03),
+        (0.225, 0.02, 0.14, 0.01, 0.045, 0.03),
+        (0.00, 0.225, 0.11, 0.05, 0.01, 0.03),
+        (-0.05, -0.225, 0.14, 0.05, 0.01, 0.03),
+    ]
+
+    for x, y, z, sx, sy, sz in grains:
+        box(bm, "x", (x, y, z), (sx, sy, sz))
+
 def ellipsoid(bm, material, center, dimensions, subdivisions=2):
     """Create a low-poly rounded shape with custom dimensions."""
     transform = (
@@ -236,6 +341,7 @@ def sushi_segment(
 
     # Rice base
     box(bm, "r", (0, 0, 0.14), (0.72, 0.72, 0.28))
+    rice_grain_details(bm)
 
     # Ingredient-specific topping
     sushi_topping(bm, ingredient)
@@ -390,6 +496,7 @@ def sushi_food(bm, ingredient):
 
     # Small rice base
     box(bm, "r", (0, 0, 0.10), (0.46, 0.46, 0.20))
+    mini_rice_grain_details(bm)
 
     # Sushi topping
     box(bm, topping, (0, 0, 0.27), (0.50, 0.50, 0.14))
