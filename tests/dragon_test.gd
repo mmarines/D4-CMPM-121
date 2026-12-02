@@ -42,9 +42,9 @@ func test_growing_adds_ingredient_type() -> void:
 		dragon.segment_types,
 		[
 			"salmon",
-			"salmon",
-			"salmon",
-			"salmon",
+			"tuna",
+			"tamago",
+			"ebi",
 			"tuna",
 			"ebi",
 			"tamago",

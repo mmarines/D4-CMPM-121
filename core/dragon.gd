@@ -16,9 +16,16 @@ func _init(grid_size: Vector2i, length := 4) -> void:
 	@warning_ignore("integer_division")
 	var start := grid_size / 2
 
+	var starting_types: Array[String] = [
+		"salmon",
+		"tuna",
+		"tamago",
+		"ebi",
+	]
+
 	for i in length:
 		body.append(start - heading * i)
-		segment_types.append("salmon")
+		segment_types.append(starting_types[i % starting_types.size()])
 
 
 func turn(direction: Vector2i) -> void:
