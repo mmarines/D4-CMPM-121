@@ -11,7 +11,7 @@ Our grid is 48 × 28.
 | Item | Group | Done when (in your words) |
 | --- | --- | --- |
 | Dynamic Sushi Segments | Propose your own (pending approval) | At least four different ingredients can spawn on the board. Collecting an ingredient adds a corresponding sushi model to the snake's body. Each segment retains its sushi type during movement and turns. Tests verify that segment types are preserved during movement and growth. |
-| Wasabi Powerup | Powerups | Wasabi occasionally spawns on an unoccupied cell. When the player collects it, the snake temporarily moves at half its normal speed, giving the player more time to react. Normal speed returns after five seconds. Tests verify that the powerup activates and expires correctly. |
+| Wasabi, Masago, and Sticky Rice Powerups | Powerups | Wasabi and Masago occasionally spawns on an unoccupied cell. When the player collects Wasabi, the snake temporarily moves at half its normal speed. Normal speed returns after five seconds. When the player collects Masago, players gain 2x the length from food. When the player collects Sticky Rice, players can pick up food within 2 tiles of their snake. Tests verify that the powerups activate and expire correctly. |
 
 ### Menu Item A — Dynamic Sushi Segments
 
@@ -28,15 +28,33 @@ Each ingredient has a corresponding procedurally generated 3D model. As the play
 
 The core tracks the ingredient type of each body segment, while the application layer selects and displays the corresponding model.
 
-### Menu Item B — Wasabi Powerup
+### Menu Item B — Powerups
 
-Wasabi occasionally appears on the sushi board as a special collectible. Unlike regular ingredients, collecting wasabi does not increase the snake's length. Instead, it temporarily slows down the snake's movement, giving the player more time to navigate obstacles and avoid collisions.
+Wasabi and Masago occasionally appears on the sushi board as a special collectible. Sticky Rice will appear on the board after a player has picked up 7 food. Unlike regular ingredients, collecting powerups do not increase the snake's length. Instead, it either temporarily slows down the snake's movement, gives players double length/growth, or allows players to pick up food within 2 tiles of their snake.
+
+#### Wasabi
 
 - Effect: Reduces movement speed by 50%.
 - Duration: Five seconds.
 - Appearance: A small green pile of wasabi generated through Blender Python.
 - Visual feedback: An on-screen indicator shows when the powerup is active.
 - Expiration: The snake automatically returns to its normal movement speed.
+
+#### Masago
+
+- Effect: Doubles growth from food.
+- Duration: Eight seconds.
+- Appearance: A handful of orange fish eggs wrapped in seaweed generated through Blender Python.
+- Visual Feedback: An on-screen indicator shows when the powerup is active.
+- Expiration: The snake automatically returns to regular growth per food.
+
+#### Sticky Rice
+
+- Effect: Increase food pickup range by 2 tiles.
+- Duration: Ten seconds.
+- Appearance: A small green pile of wasabi generated through Blender Python.
+- Visual feedback: An on-screen indicator shows when the powerup is active.
+- Expiration: The snake automatically returns to regular pickup range
 
 The core manages the powerup's state and duration, while the application handles its visual representation and movement timing.
 
