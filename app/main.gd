@@ -20,9 +20,10 @@ var score_label := Label.new()
 var game_over_label := Label.new()
 var start_label := Label.new()
 var hud := CanvasLayer.new()
-var powerup := MeshInstance3D.new()
+var powerup_nodes := {}  # power-up type -> MeshInstance3D, one per kind on the board
 var wasabi_label := Label.new()
 var masago_label := Label.new()
+var sticky_rice_label := Label.new()
 var _clock := 0.0
 
 
@@ -81,6 +82,16 @@ func _ready() -> void:
 
 	hud.add_child(masago_label)
 
+	# Sticky Rice HUD
+	sticky_rice_label.position = Vector2(16, 112)
+	sticky_rice_label.add_theme_font_size_override("font_size", 36)
+	sticky_rice_label.add_theme_color_override("font_color", Color("fff8e7"))
+	sticky_rice_label.add_theme_color_override("font_outline_color", Color("4a2e22"))
+	sticky_rice_label.add_theme_constant_override("outline_size", 4)
+	sticky_rice_label.visible = false
+
+	hud.add_child(sticky_rice_label)
+
 	_draw_powerup()
 
 
@@ -133,11 +144,11 @@ func _process(delta: float) -> void:
 	_draw_powerup()
 	_update_powerup_hud()
 
-	# Animate the power-up
-	if powerup.visible:
-		powerup.rotation.y += delta * 2.0
-
-		powerup.position.y = (0.12 + sin(Time.get_ticks_msec() * 0.004) * 0.06)
+	# Animate the power-ups
+	for node: MeshInstance3D in powerup_nodes.values():
+		if node.visible:
+			node.rotation.y += delta * 2.0
+			node.position.y = 0.12 + sin(Time.get_ticks_msec() * 0.004) * 0.06
 
 	# Game over
 	if not session.running:
@@ -226,18 +237,25 @@ func _draw_food() -> void:
 
 
 func _draw_powerup() -> void:
-	if powerup.get_parent() == null:
-		add_child(powerup)
+	# Wasabi, masago, and sticky rice can all be on the board at once.
+	for type: String in session.powerups.positions:
+		var node: MeshInstance3D = powerup_nodes.get(type)
 
-	powerup.visible = (
-		session.board.tiles.has(session.powerup) and meshes.has(session.powerup_type)
-	)
+		if node == null:
+			node = MeshInstance3D.new()
+			add_child(node)
+			powerup_nodes[type] = node
 
-	if not powerup.visible:
-		return
+		var cell: Vector2i = session.powerups.get_position(type)
 
-	powerup.mesh = meshes[session.powerup_type]
-	powerup.position = _center(session.powerup)
+		node.visible = session.board.tiles.has(cell) and meshes.has(type)
+
+		if not node.visible:
+			continue
+
+		node.mesh = meshes[type]
+		var center := _center(cell)
+		node.position = Vector3(center.x, node.position.y, center.z)
 
 
 func _update_powerup_hud() -> void:
@@ -250,3 +268,16 @@ func _update_powerup_hud() -> void:
 
 	if masago_label.visible:
 		masago_label.text = ("MASAGO - Double Growth: %.1fs" % session.masago_remaining)
+
+	sticky_rice_label.visible = session.running
+
+	if session.is_sticky_rice_active():
+		sticky_rice_label.text = (
+			"STICKY RICE - Increased Pickup Range: %.1fs" % session.sticky_rice_remaining
+		)
+	elif session.powerups.get_position("sticky_rice") != Powerups.EMPTY_CELL:
+		sticky_rice_label.text = "Sticky Rice is on the board somewhere!"
+	else:
+		var eaten: int = session.powerups.sticky_rice_food_count
+		var foods_until_sticky_rice: int = Powerups.STICKY_RICE_FOOD_INTERVAL - eaten
+		sticky_rice_label.text = "STICKY RICE: %d" % foods_until_sticky_rice

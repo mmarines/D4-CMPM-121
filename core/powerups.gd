@@ -1,72 +1,72 @@
 ## Power-up rules and timed spawn schedules, kept separate from Session movement.
+##
+## Wasabi and masago spawn on a timer; sticky rice spawns after every
+## STICKY_RICE_FOOD_INTERVAL regular pieces of sushi eaten. Session only calls
+## update_time(), on_food_eaten() and collect_at(); everything else lives here.
 class_name Powerups
 extends RefCounted
 
 const EMPTY_CELL := Vector2i(-1, -1)
 const NORMAL_TICK_SECONDS := 0.1
 const WASABI_TICK_SECONDS := 0.2
+
 const WASABI_DURATION := 5.0
 const MASAGO_DURATION := 8.0
+const STICKY_RICE_DURATION := 10.0
 
-var position := EMPTY_CELL
-var type := ""
-var elapsed := 0.0
+const WASABI_SPAWN_SECONDS := 30.0
+const MASAGO_SPAWN_SECONDS := 40.0
+const STICKY_RICE_FOOD_INTERVAL := 7
+
 var wasabi_remaining := 0.0
 var masago_remaining := 0.0
-var schedule: Array[Dictionary] = []
+var sticky_rice_remaining := 0.0
+var elapsed := 0.0
+var positions: Dictionary = {}  # type -> cell on the board, or EMPTY_CELL
+var spawn_timers: Dictionary = {}  # timed types only: seconds until next spawn
+var sticky_rice_food_count := 0
 var rng: RandomNumberGenerator
 
 
 func _init(random: RandomNumberGenerator) -> void:
 	rng = random
-	add_spawn("wasabi", 30.0, 30.0)
-	add_spawn("masago", 40.0, 40.0)
+	reset()
 
 
-## Add a timed power-up entry. repeat_interval is zero for a one-time spawn.
-func add_spawn(powerup_type: String, at_seconds: float, repeat_interval := 0.0) -> void:
-	(
-		schedule
-		. append(
-			{
-				"type": powerup_type,
-				"at": at_seconds,
-				"initial_at": at_seconds,
-				"repeat_interval": repeat_interval,
-				"triggered": false,
-			}
-		)
-	)
+## Advance power-up effects and the timed spawn schedules.
+func update_time(delta: float, board: Board, dragon: Dragon, food: Vector2i) -> void:
+	# Spawn timers paused during the effect
+	var wasabi_was_active := is_wasabi_active()
+	var masago_was_active := is_masago_active()
 
-
-func update(delta: float, board: Board, dragon: Dragon, food: Vector2i) -> void:
+	elapsed += delta
 	wasabi_remaining = maxf(0.0, wasabi_remaining - delta)
 	masago_remaining = maxf(0.0, masago_remaining - delta)
-	elapsed += delta
+	sticky_rice_remaining = maxf(0.0, sticky_rice_remaining - delta)
 
-	for entry in schedule:
-		if elapsed >= entry.at:
-			if not entry.triggered:
-				entry.triggered = true
-				spawn(powerup_type_from_entry(entry), board, dragon, food)
-
-			if entry.repeat_interval > 0.0:
-				while elapsed >= entry.at:
-					entry.at += entry.repeat_interval
-					entry.triggered = false
+	if not wasabi_was_active:
+		_advance_timed_spawn("wasabi", WASABI_SPAWN_SECONDS, delta, board, dragon, food)
+	if not masago_was_active:
+		_advance_timed_spawn("masago", MASAGO_SPAWN_SECONDS, delta, board, dragon, food)
 
 
-func update_time(delta: float, board: Board, dragon: Dragon, food: Vector2i) -> void:
-	update(delta, board, dragon, food)
-
-
-func powerup_type_from_entry(entry: Dictionary) -> String:
-	return entry.type
-
-
-func spawn(powerup_type: String, board: Board, dragon: Dragon, food: Vector2i) -> void:
-	if position != EMPTY_CELL:
+# The timer only runs while the power-up is not sitting on the board, so it
+# can't pile up or respawn the instant it's collected.
+func _advance_timed_spawn(
+	type: String, interval: float, delta: float, board: Board, dragon: Dragon, food: Vector2i
+) -> void:
+	if positions[type] != EMPTY_CELL:
 		return
+
+	spawn_timers[type] = maxf(0.0, spawn_timers[type] - delta)
+	if spawn_timers[type] <= 0.0 and spawn(type, board, dragon, food):
+		spawn_timers[type] = interval
+
+
+## Place a power-up on a random free cell. Returns false if none is available.
+func spawn(type: String, board: Board, dragon: Dragon, food: Vector2i) -> bool:
+	if positions.get(type, EMPTY_CELL) != EMPTY_CELL:
+		return false
 
 	var free_cells: Array[Vector2i] = []
 	for cell in board.tiles:
@@ -74,23 +74,75 @@ func spawn(powerup_type: String, board: Board, dragon: Dragon, food: Vector2i) -
 			continue
 		if cell in dragon.body or cell == food:
 			continue
+		if is_powerup_position(cell):
+			continue
 		free_cells.append(cell)
 
 	if free_cells.is_empty():
+		return false
+
+	positions[type] = free_cells[rng.randi_range(0, free_cells.size() - 1)]
+	return true
+
+
+## Call after the dragon eats regular food (and the replacement food has spawned).
+## Every STICKY_RICE_FOOD_INTERVAL pieces, a sticky rice power-up appears.
+func on_food_eaten(board: Board, dragon: Dragon, food: Vector2i) -> void:
+	if is_sticky_rice_active() or positions["sticky_rice"] != EMPTY_CELL:
 		return
 
-	position = free_cells[rng.randi_range(0, free_cells.size() - 1)]
-	type = powerup_type
+	sticky_rice_food_count += 1
+	if sticky_rice_food_count < STICKY_RICE_FOOD_INTERVAL:
+		return
+
+	# Only reset the counter when it actually spawned, so a full board retries.
+	if spawn("sticky_rice", board, dragon, food):
+		sticky_rice_food_count = 0
 
 
-func collect() -> void:
+## If a power-up sits on this cell, collect it and return its type ("" if none).
+func collect_at(cell: Vector2i) -> String:
+	for type in positions:
+		if positions[type] == cell:
+			collect(type)
+			return type
+	return ""
+
+
+func collect(type: String) -> void:
 	match type:
 		"wasabi":
 			wasabi_remaining = WASABI_DURATION
+			spawn_timers["wasabi"] = WASABI_SPAWN_SECONDS
 		"masago":
 			masago_remaining = MASAGO_DURATION
-	position = EMPTY_CELL
-	type = ""
+			spawn_timers["masago"] = MASAGO_SPAWN_SECONDS
+		"sticky_rice":
+			sticky_rice_remaining = STICKY_RICE_DURATION
+			sticky_rice_food_count = 0
+	positions[type] = EMPTY_CELL
+
+
+func is_powerup_position(cell: Vector2i) -> bool:
+	for type in positions:
+		if positions[type] == cell:
+			return true
+	return false
+
+
+func get_position(type: String) -> Vector2i:
+	return positions.get(type, EMPTY_CELL)
+
+
+func is_active(type: String) -> bool:
+	match type:
+		"wasabi":
+			return is_wasabi_active()
+		"masago":
+			return is_masago_active()
+		"sticky_rice":
+			return is_sticky_rice_active()
+	return false
 
 
 func is_wasabi_active() -> bool:
@@ -101,20 +153,34 @@ func is_masago_active() -> bool:
 	return masago_remaining > 0.0
 
 
+func is_sticky_rice_active() -> bool:
+	return sticky_rice_remaining > 0.0
+
+
 func get_tick_seconds() -> float:
 	return WASABI_TICK_SECONDS if is_wasabi_active() else NORMAL_TICK_SECONDS
 
 
+func get_spawn_remaining(type: String) -> float:
+	return maxf(0.0, spawn_timers.get(type, 0.0))
+
+
 func reset() -> void:
-	position = EMPTY_CELL
-	type = ""
 	elapsed = 0.0
 	wasabi_remaining = 0.0
 	masago_remaining = 0.0
-	for entry in schedule:
-		entry.at = entry.initial_at
-		entry.triggered = false
+	sticky_rice_remaining = 0.0
+	sticky_rice_food_count = 0
+	positions = {
+		"wasabi": EMPTY_CELL,
+		"masago": EMPTY_CELL,
+		"sticky_rice": EMPTY_CELL,
+	}
+	clear_schedule()
 
 
 func clear_schedule() -> void:
-	schedule = []
+	spawn_timers = {
+		"wasabi": WASABI_SPAWN_SECONDS,
+		"masago": MASAGO_SPAWN_SECONDS,
+	}

@@ -22,11 +22,12 @@ var rng := RandomNumberGenerator.new()
 var started := false
 var running := true
 
-var powerup := EMPTY_CELL
-var powerup_type := ""
+var powerup := EMPTY_CELL        # cell of the first power-up on the board
+var powerup_type := ""           # its type ("" if none)
 var powerup_spawn_timer := 0.0
 var wasabi_remaining := 0.0
 var masago_remaining := 0.0
+var sticky_rice_remaining := 0.0
 
 
 func _init(grid_size: Vector2i) -> void:
@@ -42,10 +43,14 @@ func tick() -> void:
 	if not started or not running:
 		return
 
-	sync_powerups_from_session()
-
 	var candidate := dragon.next_head()
 	var eating := candidate == food
+
+	# Sticky Rice 2-tile pickup check
+	if powerups.is_sticky_rice_active():
+		var distance: int = absi(candidate.x - food.x) + absi(candidate.y - food.y)
+		if distance <= 2:
+			eating = true
 
 	# Wall collision
 	if board.is_solid(candidate):
@@ -53,7 +58,9 @@ func tick() -> void:
 		return
 
 	# Body collision
-	var tail_is_leaving: bool = candidate == dragon.body.back() and not eating
+	var tail_is_leaving: bool = (
+		candidate == dragon.body.back() and not eating and not dragon.is_growing()
+	)
 
 	if candidate in dragon.body and not tail_is_leaving:
 		running = false
@@ -66,16 +73,15 @@ func tick() -> void:
 	if eating:
 		if powerups.is_masago_active():
 			score += 2
+			dragon.queue_growth(food_type)
 		else:
 			score += 1
-		if powerups.is_masago_active():
-			dragon.body.append(dragon.body.back())
-			dragon.segment_types.append(food_type)
 		spawn_food()
+		powerups.on_food_eaten(board, dragon, food)
 
 	# Power-up collection
-	if candidate == powerups.position:
-		collect_powerup()
+	powerups.collect_at(candidate)
+	sync_powerup_fields()
 
 
 func get_free_cells() -> Array[Vector2i]:
@@ -88,7 +94,7 @@ func get_free_cells() -> Array[Vector2i]:
 		if cell in dragon.body:
 			continue
 
-		if cell == food or cell == powerups.position:
+		if cell == food or powerups.is_powerup_position(cell):
 			continue
 
 		free_cells.append(cell)
@@ -109,39 +115,26 @@ func spawn_food() -> void:
 	food_type = INGREDIENTS[rng.randi_range(0, INGREDIENTS.size() - 1)]
 
 
-func spawn_powerup() -> void:
-	powerups.spawn("wasabi", board, dragon, food)
-	sync_powerup_fields()
-
-
-func collect_powerup() -> void:
-	sync_powerups_from_session()
-	powerups.collect()
-	sync_powerup_fields()
-
-
 func update_time(delta: float) -> void:
 	if not started or not running:
 		return
 
-	sync_powerups_from_session()
 	powerups.update_time(delta, board, dragon, food)
 	sync_powerup_fields()
 
 
 func sync_powerup_fields() -> void:
-	powerup = powerups.position
-	powerup_type = powerups.type
+	powerup = EMPTY_CELL
+	powerup_type = ""
+	for type in powerups.positions:
+		if powerups.positions[type] != EMPTY_CELL:
+			powerup = powerups.positions[type]
+			powerup_type = type
+			break
 	wasabi_remaining = powerups.wasabi_remaining
 	masago_remaining = powerups.masago_remaining
+	sticky_rice_remaining = powerups.sticky_rice_remaining
 	powerup_spawn_timer = powerups.elapsed
-
-
-func sync_powerups_from_session() -> void:
-	powerups.position = powerup
-	powerups.type = powerup_type
-	powerups.wasabi_remaining = wasabi_remaining
-	powerups.masago_remaining = masago_remaining
 
 
 func is_wasabi_active() -> bool:
@@ -150,6 +143,10 @@ func is_wasabi_active() -> bool:
 
 func is_masago_active() -> bool:
 	return powerups.is_masago_active()
+
+
+func is_sticky_rice_active() -> bool:
+	return powerups.is_sticky_rice_active()
 
 
 func get_tick_seconds() -> float:
