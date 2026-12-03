@@ -34,7 +34,7 @@ func _ready() -> void:
 	add_child(hud)
 	score_label.text = "Score: 0"
 	score_label.position = Vector2(16, 12)
-	score_label.add_theme_font_size_override("font_size", 24)
+	score_label.add_theme_font_size_override("font_size", 40)
 	score_label.add_theme_color_override("font_color", Color("fff8e7"))
 	score_label.add_theme_color_override("font_outline_color", Color("4a2e22"))
 	score_label.add_theme_constant_override("outline_size", 3)
@@ -43,29 +43,27 @@ func _ready() -> void:
 	game_over_label.text = "Sushi Smashed!\nFinal score: 0\nPress Enter to play again"
 	game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	game_over_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	game_over_label.position = Vector2(0, 0)
-	game_over_label.size = get_viewport().get_visible_rect().size
 	game_over_label.visible = false
-	game_over_label.add_theme_font_size_override("font_size", 42)
+	game_over_label.add_theme_font_size_override("font_size", 48)
 	game_over_label.add_theme_color_override("font_color", Color("fff8e7"))
 	game_over_label.add_theme_color_override("font_outline_color", Color("4a2e22"))
 	game_over_label.add_theme_constant_override("outline_size", 5)
 	hud.add_child(game_over_label)
+	game_over_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	start_label.text = "Press an arrow key to start!"
 	start_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	start_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	start_label.position = Vector2(0, 0)
-	start_label.size = get_viewport().get_visible_rect().size
-	start_label.add_theme_font_size_override("font_size", 42)
+	start_label.add_theme_font_size_override("font_size", 48)
 	start_label.add_theme_color_override("font_color", Color("fff8e7"))
 	start_label.add_theme_color_override("font_outline_color", Color("4a2e22"))
 	start_label.add_theme_constant_override("outline_size", 5)
 	hud.add_child(start_label)
+	start_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# Wasabi HUD
 	wasabi_label.position = Vector2(16, 48)
-	wasabi_label.add_theme_font_size_override("font_size", 22)
+	wasabi_label.add_theme_font_size_override("font_size", 36)
 	wasabi_label.add_theme_color_override("font_color", Color("b8ed76"))
 	wasabi_label.add_theme_color_override("font_outline_color", Color("20382b"))
 	wasabi_label.add_theme_constant_override("outline_size", 4)
@@ -75,7 +73,7 @@ func _ready() -> void:
 
 	# Masago HUD
 	masago_label.position = Vector2(16, 80)
-	masago_label.add_theme_font_size_override("font_size", 22)
+	masago_label.add_theme_font_size_override("font_size", 36)
 	masago_label.add_theme_color_override("font_color", Color("f9d76e"))
 	masago_label.add_theme_color_override("font_outline_color", Color("4a3e22"))
 	masago_label.add_theme_constant_override("outline_size", 4)
