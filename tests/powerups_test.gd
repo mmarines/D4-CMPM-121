@@ -56,8 +56,19 @@ func test_masago_doubles_eating_growth() -> void:
 	session.food_type = "tuna"
 	session.tick()
 
-	assert_eq(session.dragon.body.size(), initial_size + 2)
+	assert_eq(session.dragon.body.size(), initial_size + 1)
 	assert_eq(session.score, 2)
+
+	# The bonus segment arrives on the next step, never on top of the tail.
+	session.food = Vector2i(2, 2)
+	session.tick()
+
+	assert_eq(session.dragon.body.size(), initial_size + 2)
+
+	var seen := {}
+	for cell in session.dragon.body:
+		assert_true(not seen.has(cell))
+		seen[cell] = true
 
 
 func test_masago_bonus_growth_does_not_count_toward_sticky_rice() -> void:
