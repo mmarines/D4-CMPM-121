@@ -22,8 +22,8 @@ var rng := RandomNumberGenerator.new()
 var started := false
 var running := true
 
-var powerup := EMPTY_CELL        # cell of the first power-up on the board
-var powerup_type := ""           # its type ("" if none)
+var powerup := EMPTY_CELL  # cell of the first power-up on the board
+var powerup_type := ""  # its type ("" if none)
 var powerup_spawn_timer := 0.0
 var wasabi_remaining := 0.0
 var masago_remaining := 0.0
