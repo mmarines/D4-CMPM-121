@@ -1,6 +1,8 @@
 class_name Session
 extends RefCounted
 
+signal crashed(final_score: int)
+
 const INGREDIENTS: Array[String] = [
 	"salmon",
 	"tuna",
@@ -55,6 +57,7 @@ func tick() -> void:
 	# Wall collision
 	if board.is_solid(candidate):
 		running = false
+		crashed.emit(score)
 		return
 
 	# Body collision
@@ -64,6 +67,7 @@ func tick() -> void:
 
 	if candidate in dragon.body and not tail_is_leaving:
 		running = false
+		crashed.emit(score)
 		return
 
 	# Move and grow with the correct ingredient

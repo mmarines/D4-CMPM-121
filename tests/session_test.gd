@@ -118,3 +118,16 @@ func test_ingredient_types_survive_movement() -> void:
 	session.tick()
 
 	assert_eq(session.dragon.segment_types, original_types)
+
+
+func test_crash_emits_final_score_once() -> void:
+	var session := Session.new(Vector2i(10, 10))
+	var received: Array[int] = []
+	session.crashed.connect(func(final_score: int) -> void: received.append(final_score))
+	session.started = true
+	session.score = 3
+	session.board.tiles[session.dragon.body[0] + Vector2i.RIGHT] = "wall"
+
+	session.tick()
+	session.tick()
+	assert_eq(received, [3])
