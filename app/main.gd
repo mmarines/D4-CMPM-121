@@ -28,6 +28,7 @@ var _clock := 0.0
 
 
 func _ready() -> void:
+	session.crashed.connect(_on_crashed)
 	meshes = Stage.load_kit()
 	_build_stage()
 	_draw_snake()
@@ -150,15 +151,14 @@ func _process(delta: float) -> void:
 			node.rotation.y += delta * 2.0
 			node.position.y = 0.12 + sin(Time.get_ticks_msec() * 0.004) * 0.06
 
-	# Game over
-	if not session.running:
-		game_over_label.text = (
-			"Sushi Smashed!\nFinal score: %d\nPress Enter to play again" % session.score
-		)
-
-		game_over_label.visible = true
-
 	_follow(delta)
+
+
+func _on_crashed(final_score: int) -> void:
+	game_over_label.text = (
+		"Sushi Smashed!\nFinal score: %d\nPress Enter to play again" % final_score
+	)
+	game_over_label.visible = true
 
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
