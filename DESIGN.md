@@ -75,6 +75,8 @@ The core manages the powerup's state and duration, while the application handles
 | opening | The direction in which a body piece connects to another piece. | `Kit.OPENINGS` in `core/kit.gd` |
 | voxel | A small 3D cube used to construct models. | `tools/build_art.py` |
 | seed | A value used to make random food placement reproducible. | `core/session.gd` |
+| powerup_remaining | A value that constantly updates how much longer a powerup is active | `core/powerups.gd` |
+
 
 ## Where things live
 
@@ -84,6 +86,7 @@ The gameplay rules are separated from rendering and input.
 - `core/session.gd` manages the overall game state, food, growth, score, and collision rules.
 - `core/board.gd` defines the grid and its tile properties.
 - `core/kit.gd` determines which body pieces are used and how they connect.
+- `core/powerups.gd` handles powerup spawns, types, and abilities
 - `app/main.gd` handles player input, rendering, and displaying gameplay information.
 - `app/stage.gd` handles the environment, lighting, and camera.
 - `tools/build_art.py` generates all sushi models and materials using Blender Python.
